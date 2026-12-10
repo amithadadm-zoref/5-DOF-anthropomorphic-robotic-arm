@@ -121,9 +121,9 @@ Defined in [Arduino5dofRoboticArm.ino](./Arduino5dofRoboticArm/Arduino5dofRoboti
 
 ### 3.1 Forward Kinematics (FK)
 
-Each link $i \in \{1, \dots, 6\}$ uses the **Standard DH** homogeneous transformation matrix:
+Each link $i \in \lbrace 1, \dots, 6 \rbrace$ uses the **Standard DH** homogeneous transformation matrix:
 
-$$
+```math
 T_i(\theta_i, d_i, a_i, \alpha_i) =
 \begin{bmatrix}
 \cos\theta_i & -\sin\theta_i\cos\alpha_i & \sin\theta_i\sin\alpha_i & a_i\cos\theta_i \\
@@ -131,13 +131,13 @@ T_i(\theta_i, d_i, a_i, \alpha_i) =
 0 & \sin\alpha_i & \cos\alpha_i & d_i \\
 0 & 0 & 0 & 1
 \end{bmatrix}
-$$
+```
 
 The cumulative pose of every joint and the end-effector (TCP) is:
 
-$$
+```math
 T_0^k = \prod_{i=1}^{k} T_i, \qquad p_{\text{TCP}} = T_0^6\,[0, 0, 0, 1]^T
-$$
+```
 
 In the reduced coordinates, with $\beta = q_4 - \frac{\pi}{2}$ and signed planar radius $`r_s = L_1\cos q_3 + L_2\cos(q_3 + \beta)`$:
 
@@ -152,7 +152,7 @@ Given a Cartesian target $p = (x, y, z)$ in cm, `RoboticArm5DOF.inverse_kinemati
 1. **Base yaw ($q_1$)**:
 
    ```math
-   q_1 = \operatorname{atan2}(-x,\, y)
+   q_1 = \mathrm{atan2}(-x,\, y)
    ```
 
 2. **Collapse to the vertical arm plane**:
@@ -169,12 +169,12 @@ Given a Cartesian target $p = (x, y, z)$ in cm, `RoboticArm5DOF.inverse_kinemati
 
    - If $|D| > 1$: the target is **geometrically unreachable** (outside the annulus $[|L_2 - L_1|, L_1 + L_2]$).
 
-4. **Two elbow branches** ($\text{sign} \in \{+1, -1\}$):
+4. **Two elbow branches** ($\text{sign} \in \lbrace +1, -1 \rbrace$):
 
    ```math
    \begin{aligned}
-   \beta &= \text{sign} \cdot \arccos(\operatorname{clip}(D, -1, 1)) \\
-   q_3 &= \operatorname{atan2}(z', r) - \operatorname{atan2}\!\big(L_2 \sin\beta,\; L_1 + L_2 \cos\beta\big) \\
+   \beta &= \text{sign} \cdot \arccos(\mathrm{clip}(D, -1, 1)) \\
+   q_3 &= \mathrm{atan2}(z', r) - \mathrm{atan2}\!\big(L_2 \sin\beta,\; L_1 + L_2 \cos\beta\big) \\
    q_4 &= \beta + \frac{\pi}{2}
    \end{aligned}
    ```
