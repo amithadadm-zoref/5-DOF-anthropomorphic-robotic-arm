@@ -60,12 +60,7 @@ Because Joint 2 is fixed and Joint 5/6 act along the forearm axis, the 6-frame f
 - **Home pose (`90°` on arm servos)**:
   - `shoulder = 90°`: upper arm ($L_1$) points **straight up** ($q_3 = 90^\circ$). Decreasing `shoulder` toward `0°` tilts the upper arm down toward horizontal.
   - `elbow = 90°`: forearm ($L_2$) is **straight in line** with the upper arm ($\beta = q_4 - 90^\circ = 0^\circ$).
-- **Elbow mounting inversion**: Because the physical elbow servo is mounted inverted relative to the DH convention, [Arduino5dofRoboticArm.py](./Arduino5dofRoboticArm.py) transforms Joint 4 before sending:
-
-  ```math
-  \text{servo}_{\text{elbow}} = 180^\circ - q_4
-  ```
-
+- **Elbow mounting inversion**: Because the physical elbow servo is mounted inverted relative to the DH convention, [Arduino5dofRoboticArm.py](./Arduino5dofRoboticArm.py) transforms Joint 4 before sending: $\text{servo}_{\text{elbow}} = 180^\circ - q_4$.
 - All other controllable joints (`base`, `shoulder`, `arm`) map 1:1 from DH degrees to servo command degrees.
 
 ---
@@ -123,7 +118,7 @@ Defined in [Arduino5dofRoboticArm.ino](./Arduino5dofRoboticArm/Arduino5dofRoboti
 
 Each link $i \in \lbrace 1, \dots, 6 \rbrace$ uses the **Standard DH** homogeneous transformation matrix:
 
-```math
+$$
 T_i(\theta_i, d_i, a_i, \alpha_i) =
 \begin{bmatrix}
 \cos\theta_i & -\sin\theta_i\cos\alpha_i & \sin\theta_i\sin\alpha_i & a_i\cos\theta_i \\
@@ -131,60 +126,68 @@ T_i(\theta_i, d_i, a_i, \alpha_i) =
 0 & \sin\alpha_i & \cos\alpha_i & d_i \\
 0 & 0 & 0 & 1
 \end{bmatrix}
-```
+$$
 
 The cumulative pose of every joint and the end-effector (TCP) is:
 
-```math
-T_0^k = \prod_{i=1}^{k} T_i, \qquad p_{\text{TCP}} = T_0^6\,[0, 0, 0, 1]^T
-```
+$$
+T_0^k = \prod_{i=1}^{k} T_i, \qquad p_{\text{TCP}} = T_0^6 [0, 0, 0, 1]^T
+$$
 
-In the reduced coordinates, with $\beta = q_4 - \frac{\pi}{2}$ and signed planar radius $`r_s = L_1\cos q_3 + L_2\cos(q_3 + \beta)`$:
+In the reduced coordinates (with $\beta = q_4 - \frac{\pi}{2}$ and signed planar radius $r_s$):
 
-```math
+$$
+r_s = L_1\cos q_3 + L_2\cos(q_3 + \beta)
+$$
+
+$$
 x = -r_s \sin q_1, \qquad y = r_s \cos q_1, \qquad z = h_0 + L_1\sin q_3 + L_2\sin(q_3 + \beta)
-```
+$$
 
 ### 3.2 Inverse Kinematics (IK — Analytic, Closed Form)
 
 Given a Cartesian target $p = (x, y, z)$ in cm, `RoboticArm5DOF.inverse_kinematics` solves for $(q_1, q_3, q_4, q_5)$ in closed form:
 
-1. **Base yaw ($q_1$)**:
+**1. Base yaw ($q_1$):**
 
-   ```math
-   q_1 = \mathrm{atan2}(-x,\, y)
-   ```
+$$
+q_1 = \mathrm{atan2}(-x, y)
+$$
 
-2. **Collapse to the vertical arm plane**:
+**2. Collapse to the vertical arm plane:**
 
-   ```math
-   r = \sqrt{x^2 + y^2}, \qquad z' = z - h_0
-   ```
+$$
+r = \sqrt{x^2 + y^2}, \qquad z' = z - h_0
+$$
 
-3. **Elbow angle via Law of Cosines** ($\beta = q_4 - 90^\circ$):
+**3. Elbow angle via Law of Cosines ($\beta = q_4 - 90^\circ$):**
 
-   ```math
-   \cos\beta = D = \frac{r^2 + z'^2 - L_1^2 - L_2^2}{2 L_1 L_2}
-   ```
+$$
+\cos\beta = D = \frac{r^2 + z'^2 - L_1^2 - L_2^2}{2 L_1 L_2}
+$$
 
-   - If $|D| > 1$: the target is **geometrically unreachable** (outside the annulus $[|L_2 - L_1|, L_1 + L_2]$).
+- If $|D| > 1$: the target is **geometrically unreachable** (outside the annulus $[|L_2 - L_1|, L_1 + L_2]$).
 
-4. **Two elbow branches** ($\text{sign} \in \lbrace +1, -1 \rbrace$):
+**4. Two elbow branches ($\text{sign} \in \lbrace +1, -1 \rbrace$):**
 
-   ```math
-   \begin{aligned}
-   \beta &= \text{sign} \cdot \arccos(\mathrm{clip}(D, -1, 1)) \\
-   q_3 &= \mathrm{atan2}(z', r) - \mathrm{atan2}\!\big(L_2 \sin\beta,\; L_1 + L_2 \cos\beta\big) \\
-   q_4 &= \beta + \frac{\pi}{2}
-   \end{aligned}
-   ```
+$$
+\beta = \text{sign} \cdot \arccos(\mathrm{clip}(D, -1, 1))
+$$
 
-   - **Elbow up**: $\beta < 0$ ($q_4 < 90^\circ$)
-   - **Elbow down**: $\beta > 0$ ($q_4 > 90^\circ$)
-   - **Straight (branches meet)**: $\beta = 0$ ($q_4 = 90^\circ$)
-   - The solver checks both branches against `joint_limits_deg` and picks the first feasible branch (`+1` tested first, then `-1`). If neither branch fits within limits, the target is marked on the plot but the arm is not moved.
+$$
+q_3 = \mathrm{atan2}(z', r) - \mathrm{atan2}\big(L_2 \sin\beta, L_1 + L_2 \cos\beta\big)
+$$
 
-5. **Wrist roll ($q_5$)**: Free parameter (does not affect TCP position); retained at its current angle.
+$$
+q_4 = \beta + \frac{\pi}{2}
+$$
+
+- **Elbow up**: $\beta < 0$ ($q_4 < 90^\circ$)
+- **Elbow down**: $\beta > 0$ ($q_4 > 90^\circ$)
+- **Straight (branches meet)**: $\beta = 0$ ($q_4 = 90^\circ$)
+- The solver checks both branches against `joint_limits_deg` and picks the first feasible branch (`+1` tested first, then `-1`). If neither branch fits within limits, the target is marked on the plot but the arm is not moved.
+
+**5. Wrist roll ($q_5$):** Free parameter (does not affect TCP position); retained at its current angle.
 
 ### 3.3 Joint Limits (DH Model vs. Firmware Servo Space)
 
